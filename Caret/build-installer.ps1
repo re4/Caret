@@ -1,107 +1,39 @@
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  Building Caret Installer" -ForegroundColor Cyan
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
-
 $ErrorActionPreference = "Stop"
-$ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$installer = Join-Path $PSScriptRoot "CaretInstaller"
+$project = Join-Path $installer "CaretInstaller.csproj"
+$payload = Join-Path $installer "Payload.zip"
+$output = Join-Path $PSScriptRoot "Output"
+$publish = Join-Path $installer "bin\Release\publish"
 
-$publishDir = Join-Path $ProjectDir "bin\Release\net10.0-windows\win-x64\publish"
-$installerDir = Join-Path $ProjectDir "CaretInstaller"
-$installerPublishDir = Join-Path $installerDir "bin\Release\net10.0-windows\win-x64\publish"
-$outputDir = Join-Path $ProjectDir "Output"
-$payloadZip = Join-Path $installerDir "Payload.zip"
+Push-Location $PSScriptRoot
+try {
+    if (-not (Test-Path -LiteralPath "node_modules\monaco-editor")) {
+        npm ci --ignore-scripts
+        if ($LASTEXITCODE -ne 0) { throw "Could not install editor dependencies." }
+    }
 
-# ── Step 1: Clean ────────────────────────────────────────────────────
+    Write-Host "Building the Rust editor..."
+    cargo build --release --locked
+    if ($LASTEXITCODE -ne 0) { throw "Could not build Caret." }
 
-Write-Host "[1/5] Cleaning previous builds..." -ForegroundColor Yellow
-if (Test-Path $publishDir) { Remove-Item -Recurse -Force $publishDir }
-if (Test-Path $installerPublishDir) { Remove-Item -Recurse -Force $installerPublishDir }
-if (Test-Path $outputDir) { Remove-Item -Recurse -Force $outputDir }
-if (Test-Path $payloadZip) { Remove-Item -Force $payloadZip }
-New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
+    $metadata = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw "Could not read Cargo metadata." }
+    $version = ($metadata.packages | Where-Object name -eq "caret").version
+    $exe = Join-Path $metadata.target_directory "release\Caret.exe"
+    $icon = Join-Path $PSScriptRoot "App.ico"
+    Compress-Archive -LiteralPath $exe, $icon -DestinationPath $payload -Force
 
-# ── Step 2: Publish Caret ────────────────────────────────────────────
+    Write-Host "Packaging Caret $version..."
+    dotnet publish $project -c Release -r win-x64 --self-contained true -o $publish `
+        -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false
+    if ($LASTEXITCODE -ne 0) { throw "Could not publish the installer." }
 
-Write-Host "[2/5] Publishing Caret..." -ForegroundColor Yellow
-Push-Location $ProjectDir
-dotnet publish -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:DebugType=none `
-    -p:DebugSymbols=false
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "ERROR: dotnet publish failed!" -ForegroundColor Red
+    New-Item -ItemType Directory -Path $output -Force | Out-Null
+    $destination = Join-Path $output "Caret_Setup_$version.exe"
+    Copy-Item -LiteralPath (Join-Path $publish "CaretSetup.exe") -Destination $destination -Force
+    Write-Host "Created $destination"
+}
+finally {
     Pop-Location
-    exit 1
 }
-Pop-Location
-
-$exePath = Join-Path $publishDir "Caret.exe"
-if (-not (Test-Path $exePath)) {
-    Write-Host "ERROR: Published exe not found at $exePath" -ForegroundColor Red
-    exit 1
-}
-
-$exeSize = [math]::Round((Get-Item $exePath).Length / 1MB, 1)
-Write-Host "  Published: Caret.exe ($exeSize MB)" -ForegroundColor Green
-
-# ── Step 3: Create Payload ───────────────────────────────────────────
-
-Write-Host "[3/5] Creating installer payload..." -ForegroundColor Yellow
-$payloadTemp = Join-Path $installerDir "_payload_temp"
-if (Test-Path $payloadTemp) { Remove-Item -Recurse -Force $payloadTemp }
-New-Item -ItemType Directory -Path $payloadTemp -Force | Out-Null
-
-Copy-Item $exePath $payloadTemp
-
-$icoPath = Join-Path $ProjectDir "App.ico"
-if (Test-Path $icoPath) { Copy-Item $icoPath $payloadTemp }
-
-Compress-Archive -Path (Join-Path $payloadTemp "*") -DestinationPath $payloadZip -Force
-Remove-Item -Recurse -Force $payloadTemp
-
-$zipSize = [math]::Round((Get-Item $payloadZip).Length / 1MB, 1)
-Write-Host "  Payload: $zipSize MB" -ForegroundColor Green
-
-# ── Step 4: Build Installer ─────────────────────────────────────────
-
-Write-Host "[4/5] Building installer..." -ForegroundColor Yellow
-$installerCsproj = Join-Path $installerDir "CaretInstaller.csproj"
-dotnet publish $installerCsproj -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
-    -p:DebugType=none `
-    -p:DebugSymbols=false
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "ERROR: Installer build failed!" -ForegroundColor Red
-    exit 1
-}
-
-$installerExe = Join-Path $installerPublishDir "CaretSetup.exe"
-if (-not (Test-Path $installerExe)) {
-    Write-Host "ERROR: Installer exe not found!" -ForegroundColor Red
-    exit 1
-}
-
-# ── Step 5: Finalize ────────────────────────────────────────────────
-
-Write-Host "[5/5] Finalizing..." -ForegroundColor Yellow
-$csprojPath = Join-Path $installerDir "CaretInstaller.csproj"
-[xml]$csproj = Get-Content $csprojPath
-$version = $csproj.Project.PropertyGroup.Version
-$outputInstaller = Join-Path $outputDir "Caret_Setup_$version.exe"
-Copy-Item $installerExe $outputInstaller
-
-if (Test-Path $payloadZip) { Remove-Item -Force $payloadZip }
-
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Green
-Write-Host "  Build Complete!" -ForegroundColor Green
-Write-Host "========================================" -ForegroundColor Green
-$installerSize = [math]::Round((Get-Item $outputInstaller).Length / 1MB, 1)
-Write-Host "  Installer: $outputInstaller" -ForegroundColor White
-Write-Host "  Size: $installerSize MB" -ForegroundColor White
-Write-Host ""

@@ -443,7 +443,7 @@
       View source
     </a>
   </div>
-  <p class="version">v1.2.0 &middot; ~2 MB &middot; Windows 10/11 &middot; GPL-3.0</p>
+  <p class="version">v1.2.0 &middot; Windows 10/11 &middot; GPL-3.0</p>
 
   <div style="height: 4rem;"></div>
 
@@ -489,9 +489,8 @@
       we could read top to bottom and actually trust.
     </p>
     <p>
-      Caret is built with C# and WPF. It's a single executable. No plugins,
-      no extension marketplace, no auto-updater phoning home. You download it,
-      you run it, you edit text. That's the whole deal.
+      Caret is built with Rust and Tauri. The executable includes Monaco Editor
+      and its language tools. Choose a light or dark theme, or follow Windows.
     </p>
     <p>
       It won't replace your IDE. It's not trying to. It's the thing you open
@@ -520,7 +519,7 @@
       <div class="feature-card">
         <div class="feature-icon">🎨</div>
         <h3>Syntax highlighting</h3>
-        <p>25+ languages out of the box. Auto-detects the language from file content when there's no extension. No config needed.</p>
+        <p>80+ languages and formats, including Rust, TypeScript and TSX. Caret can recognize code by its contents when there's no file extension.</p>
       </div>
       <div class="feature-card">
         <div class="feature-icon">📑</div>
@@ -702,8 +701,8 @@
       </div>
       <div class="install-card">
         <h3>Build from source</h3>
-        <p>Requires .NET 10 SDK</p>
-        <code>dotnet build</code>
+        <p>Requires Rust, C++ Build Tools, Node.js and WebView2</p>
+        <code>npm ci --prefix Caret --ignore-scripts<br>cargo build --release --locked</code>
       </div>
     </div>
   </div>

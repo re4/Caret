@@ -1,0 +1,9 @@
+[workspace]
+members = ["Caret"]
+resolver = "3"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true
