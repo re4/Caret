@@ -1,0 +1,19 @@
+{
+  "name": "caret-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "lucide": "^0.577.0",
+    "monaco-editor": "0.58.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0",
+    "playwright-core": "^1.55.0",
+    "typescript": "^5.9.0"
+  }
+}

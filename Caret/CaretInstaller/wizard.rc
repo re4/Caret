@@ -1,0 +1,25 @@
+#include <windows.h>
+#include <commctrl.h>
+
+100 DIALOGEX 0, 0, 338, 214
+STYLE DS_SETFONT | DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Caret Setup"
+FONT 10, "Segoe UI"
+BEGIN
+    ICON            32512, -1, 15, 13, 24, 24, SS_REALSIZECONTROL
+    LTEXT           "Install Caret", 101, 47, 10, 275, 21, SS_NOPREFIX
+    LTEXT           "", 102, 48, 32, 270, 15, SS_NOPREFIX
+    LTEXT           "Install &folder", 103, 16, 57, 298, 13
+    EDITTEXT        104, 16, 72, 246, 18, ES_AUTOHSCROLL | WS_TABSTOP
+    CONTROL         "&Browse...", 105, "Button", BS_OWNERDRAW | WS_TABSTOP, 267, 71, 55, 20
+    CONTROL         "Create a &desktop shortcut", 106, "Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP, 16, 104, 305, 15
+    CONTROL         "Add Caret to the File &Explorer context menu", 107, "Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP, 16, 124, 305, 15
+    LTEXT           "", 108, 16, 61, 306, 38, SS_NOPREFIX
+    CONTROL         "", 109, "msctls_progress32", PBS_SMOOTH, 16, 105, 306, 9
+    CONTROL         "&Launch Caret", 110, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 16, 115, 300, 15
+    LTEXT           "", 111, 16, 147, 305, 19, SS_NOPREFIX
+    CONTROL         "Cancel", IDCANCEL, "Button", BS_OWNERDRAW | WS_TABSTOP, 191, 178, 60, 22
+    CONTROL         "&Install", IDOK, "Button", BS_OWNERDRAW | WS_TABSTOP, 257, 178, 65, 22
+END

@@ -1,0 +1,13 @@
+[workspace]
+members = ["Caret", "Caret/CaretInstaller"]
+default-members = ["Caret"]
+resolver = "3"
+
+[workspace.package]
+version = "1.3.0"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

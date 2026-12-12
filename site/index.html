@@ -1,723 +1,306 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="dark">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Caret — A text editor that stays out of your way</title>
-<link rel="icon" type="image/x-icon" href="images/logo.ico">
-<link rel="icon" type="image/png" href="images/logo.png">
-<style>
-  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-  :root {
-    --bg: #121212;
-    --bg-card: #1E1E1E;
-    --bg-raised: #252526;
-    --accent: #007ACC;
-    --accent-light: #1C97EA;
-    --text: #CCCCCC;
-    --text-bright: #E8E8E8;
-    --text-dim: #808080;
-    --border: #3F3F46;
-    --green: #6A9955;
-    --orange: #CCA700;
-    --red: #F44747;
-  }
-
-  html { scroll-behavior: smooth; }
-
-  body {
-    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  a { color: var(--accent-light); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-
-  /* ── NAV ── */
-  nav {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 2rem; height: 52px;
-    background: rgba(18,18,18,.85);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-  }
-  nav .logo {
-    font-size: 1.15rem; font-weight: 700; color: var(--text-bright);
-    letter-spacing: .5px;
-  }
-  .logo-img {
-    height: 28px; width: auto; vertical-align: middle;
-    margin-right: 4px;
-  }
-  nav ul { list-style: none; display: flex; gap: 1.5rem; }
-  nav ul a {
-    color: var(--text-dim); font-size: .875rem; transition: color .15s;
-  }
-  nav ul a:hover { color: var(--text-bright); text-decoration: none; }
-
-  /* ── HERO ── */
-  .hero {
-    min-height: 100vh; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center;
-    padding: 6rem 1.5rem 4rem;
-    background:
-      radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0,122,204,.08), transparent),
-      var(--bg);
-  }
-  .hero-logo {
-    width: 120px; height: auto; margin-bottom: 1.5rem;
-    filter: drop-shadow(0 4px 24px rgba(0,122,204,.25));
-  }
-  .hero h1 {
-    font-size: clamp(2.4rem, 5vw, 3.6rem);
-    font-weight: 700; color: var(--text-bright);
-    line-height: 1.15; max-width: 700px;
-  }
-  .hero .subtitle {
-    margin-top: 1.25rem; font-size: 1.15rem;
-    color: var(--text-dim); max-width: 520px;
-  }
-  .hero .cta-row {
-    margin-top: 2.5rem; display: flex; gap: 1rem; flex-wrap: wrap;
-    justify-content: center;
-  }
-  .btn {
-    display: inline-flex; align-items: center; gap: .5rem;
-    padding: .7rem 1.6rem; border-radius: 6px;
-    font-size: .95rem; font-weight: 600;
-    border: none; cursor: pointer; transition: background .15s, transform .1s;
-  }
-  .btn:active { transform: scale(.97); }
-  .btn-primary {
-    background: var(--accent); color: #fff;
-  }
-  .btn-primary:hover { background: var(--accent-light); text-decoration: none; }
-  .btn-ghost {
-    background: transparent; color: var(--text);
-    border: 1px solid var(--border);
-  }
-  .btn-ghost:hover { border-color: var(--text-dim); text-decoration: none; }
-  .hero .version {
-    margin-top: 1.25rem; font-size: .8rem; color: var(--text-dim);
-  }
-
-  /* ── EDITOR MOCKUP ── */
-  .mockup {
-    margin: -2rem auto 0; max-width: 780px; width: 90%;
-    border-radius: 10px; overflow: hidden;
-    border: 1px solid var(--border);
-    box-shadow: 0 24px 80px rgba(0,0,0,.5);
-  }
-  .mockup-titlebar {
-    background: #2D2D30; padding: .5rem .75rem;
-    display: flex; align-items: center; gap: .5rem;
-  }
-  .mockup-dots { display: flex; gap: 6px; }
-  .mockup-dots span {
-    width: 12px; height: 12px; border-radius: 50%;
-    background: var(--border);
-  }
-  .mockup-tabs {
-    display: flex; gap: 0; margin-left: .75rem;
-  }
-  .mockup-tab {
-    padding: .3rem .85rem; font-size: .75rem; color: var(--text-dim);
-    background: transparent; border-right: 1px solid var(--border);
-  }
-  .mockup-tab.active {
-    background: var(--bg-card); color: var(--text-bright);
-  }
-  .mockup-body {
-    background: var(--bg-card); padding: 1rem 0;
-    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
-    font-size: .82rem; line-height: 1.7; overflow-x: auto;
-  }
-  .mockup-line {
-    display: flex; padding: 0 1rem;
-  }
-  .mockup-line:hover { background: rgba(255,255,255,.03); }
-  .ln {
-    color: #858585; width: 2.5rem; text-align: right;
-    padding-right: .75rem; user-select: none; flex-shrink: 0;
-  }
-  .kw { color: #569CD6; }
-  .tp { color: #4EC9B0; }
-  .str { color: #CE9178; }
-  .cm { color: #6A9955; }
-  .fn { color: #DCDCAA; }
-  .num { color: #B5CEA8; }
-  .op { color: #D4D4D4; }
-  .mockup-status {
-    background: var(--accent); padding: .25rem .75rem;
-    display: flex; justify-content: space-between;
-    font-size: .7rem; color: #fff;
-  }
-
-  /* ── SECTIONS ── */
-  section { padding: 5rem 1.5rem; }
-  .container { max-width: 960px; margin: 0 auto; }
-
-  .section-label {
-    font-size: .75rem; text-transform: uppercase; letter-spacing: 2px;
-    color: var(--accent); font-weight: 600; margin-bottom: .5rem;
-  }
-  .section-title {
-    font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700;
-    color: var(--text-bright); max-width: 600px;
-  }
-  .section-desc {
-    margin-top: .75rem; color: var(--text-dim);
-    max-width: 540px; font-size: 1rem;
-  }
-
-  /* ── WHY ── */
-  .why {
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-  }
-  .why-content {
-    max-width: 640px; margin: 0 auto;
-  }
-  .why-content p {
-    margin-top: 1rem; color: var(--text); font-size: 1.05rem;
-  }
-  .why-content p + p { margin-top: .75rem; }
-
-  /* ── FEATURES ── */
-  .features-grid {
-    margin-top: 3rem;
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-    gap: 1.25rem;
-  }
-  .feature-card {
-    background: var(--bg-card); border: 1px solid var(--border);
-    border-radius: 8px; padding: 1.5rem;
-    transition: border-color .2s;
-  }
-  .feature-card:hover { border-color: #444; }
-  .feature-icon {
-    font-size: 1.3rem; margin-bottom: .75rem;
-    width: 40px; height: 40px; display: flex;
-    align-items: center; justify-content: center;
-    background: var(--bg-raised); border-radius: 8px;
-    border: 1px solid var(--border);
-  }
-  .feature-card h3 {
-    font-size: 1rem; color: var(--text-bright);
-    font-weight: 600; margin-bottom: .4rem;
-  }
-  .feature-card p {
-    font-size: .875rem; color: var(--text-dim); line-height: 1.55;
-  }
-
-  /* ── LANGUAGES ── */
-  .lang-section { border-top: 1px solid var(--border); }
-  .lang-grid {
-    margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .5rem;
-  }
-  .lang-tag {
-    padding: .35rem .85rem; border-radius: 5px;
-    font-size: .8rem; font-weight: 500;
-    background: var(--bg-raised); border: 1px solid var(--border);
-    color: var(--text);
-  }
-
-  /* ── KEYBOARD ── */
-  .kb-section { border-top: 1px solid var(--border); }
-  .kb-grid {
-    margin-top: 2rem;
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: .75rem;
-  }
-  .kb-row {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: .6rem .9rem; border-radius: 6px;
-    background: var(--bg-card); border: 1px solid var(--border);
-  }
-  .kb-row span { font-size: .85rem; }
-  .kb-key {
-    font-family: "Cascadia Code", "Consolas", monospace;
-    font-size: .78rem; color: var(--text-dim);
-    background: var(--bg-raised); padding: .2rem .55rem;
-    border-radius: 4px; border: 1px solid var(--border);
-  }
-
-  /* ── MONGO SETUP ── */
-  .mongo-setup {
-    margin-top: 2.5rem; padding-top: 2rem;
-    border-top: 1px solid var(--border);
-  }
-  .mongo-setup h3 {
-    font-size: 1.1rem; color: var(--text-bright);
-    font-weight: 600; margin-bottom: .4rem;
-  }
-  .mongo-setup .setup-note {
-    font-size: .9rem; color: var(--text-dim); margin-bottom: 1.5rem;
-  }
-  .mongo-options {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 1rem;
-  }
-  .mongo-card {
-    background: var(--bg-card); border: 1px solid var(--border);
-    border-radius: 8px; padding: 1.5rem; text-align: center;
-  }
-  .mongo-card h4 {
-    font-size: .95rem; color: var(--text-bright);
-    font-weight: 600; margin-bottom: .3rem;
-  }
-  .mongo-card p {
-    font-size: .8rem; color: var(--text-dim); margin-bottom: .75rem;
-  }
-  .mongo-card code {
-    display: block; background: var(--bg); padding: .5rem .75rem;
-    border-radius: 5px; font-size: .78rem; color: var(--green);
-    font-family: "Cascadia Code", "Consolas", monospace;
-    border: 1px solid var(--border); word-break: break-all;
-  }
-  .mongo-card .btn { width: 100%; justify-content: center; font-size: .85rem; }
-
-  /* ── INSTALL ── */
-  .install {
-    border-top: 1px solid var(--border);
-    text-align: center;
-  }
-  .install .section-title, .install .section-desc {
-    margin-left: auto; margin-right: auto;
-  }
-  .install-options {
-    margin-top: 2.5rem; display: flex; flex-wrap: wrap;
-    gap: 1rem; justify-content: center;
-  }
-  .install-card {
-    background: var(--bg-card); border: 1px solid var(--border);
-    border-radius: 8px; padding: 2rem 2.5rem;
-    text-align: center; min-width: 220px;
-  }
-  .install-card h3 {
-    font-size: 1rem; color: var(--text-bright);
-    font-weight: 600; margin-bottom: .4rem;
-  }
-  .install-card p {
-    font-size: .8rem; color: var(--text-dim); margin-bottom: 1rem;
-  }
-  .install-card code {
-    display: block; background: var(--bg); padding: .5rem .75rem;
-    border-radius: 5px; font-size: .82rem; color: var(--green);
-    font-family: "Cascadia Code", "Consolas", monospace;
-    border: 1px solid var(--border);
-  }
-
-  /* ── FOOTER ── */
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 2.5rem 1.5rem; text-align: center;
-    font-size: .8rem; color: var(--text-dim);
-  }
-  footer a { color: var(--text-dim); }
-  footer a:hover { color: var(--text-bright); }
-  footer .links { display: flex; gap: 1.5rem; justify-content: center; margin-bottom: .75rem; }
-
-  /* ── MOBILE NAV ── */
-  .nav-toggle {
-    display: none; background: none; border: none; cursor: pointer;
-    padding: .5rem; color: var(--text); line-height: 0;
-  }
-  .nav-toggle svg { width: 22px; height: 22px; }
-  .mobile-nav {
-    display: none; position: fixed; top: 52px; left: 0; right: 0;
-    z-index: 99; background: rgba(18,18,18,.97);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-    padding: .75rem 0;
-  }
-  .mobile-nav.open { display: block; }
-  .mobile-nav a {
-    display: block; padding: .75rem 2rem;
-    color: var(--text-dim); font-size: .95rem;
-    transition: background .15s, color .15s;
-  }
-  .mobile-nav a:hover {
-    background: var(--bg-raised); color: var(--text-bright);
-    text-decoration: none;
-  }
-
-  /* ── RESPONSIVE ── */
-  @media (max-width: 768px) {
-    nav { padding: 0 1.25rem; }
-    nav ul { display: none; }
-    .nav-toggle { display: block; }
-
-    .hero { padding: 5rem 1.25rem 3rem; min-height: auto; }
-    .hero h1 { font-size: 1.8rem; }
-    .hero .subtitle { font-size: 1rem; margin-top: 1rem; }
-    .hero .cta-row { margin-top: 1.75rem; flex-direction: column; align-items: center; }
-    .btn { width: 100%; max-width: 280px; justify-content: center; }
-
-    .mockup { width: 98%; margin: -1rem auto 0; border-radius: 8px; }
-    .mockup-body { font-size: .72rem; line-height: 1.6; }
-    .mockup-tabs { overflow-x: auto; }
-    .mockup-tab { white-space: nowrap; font-size: .68rem; padding: .25rem .6rem; }
-    .mockup-status { font-size: .6rem; flex-wrap: wrap; gap: .25rem; }
-    .ln { width: 2rem; padding-right: .5rem; font-size: .72rem; }
-
-    section { padding: 3rem 1.25rem; }
-    .container { padding: 0; }
-    .section-title { font-size: 1.4rem; }
-    .section-desc { font-size: .9rem; }
-
-    .why-content { padding: 0 .25rem; }
-    .why-content p { font-size: .95rem; }
-
-    .features-grid { grid-template-columns: 1fr; gap: 1rem; margin-top: 2rem; }
-    .feature-card { padding: 1.25rem; }
-
-    .mongo-options { grid-template-columns: 1fr; }
-    .mongo-card { padding: 1.25rem; }
-    .mongo-card code { font-size: .72rem; }
-
-    .lang-grid { gap: .4rem; }
-    .lang-tag { font-size: .75rem; padding: .3rem .7rem; }
-
-    .kb-grid { grid-template-columns: 1fr; }
-
-    .install-options { flex-direction: column; align-items: center; }
-    .install-card { min-width: 100%; padding: 1.5rem; }
-
-    footer .links { flex-wrap: wrap; gap: 1rem; }
-  }
-
-  @media (max-width: 380px) {
-    .hero h1 { font-size: 1.5rem; }
-    .mockup-body { font-size: .65rem; }
-    .mockup-tab { font-size: .6rem; }
-    .section-title { font-size: 1.2rem; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d25">
+  <meta name="description" content="Caret is a free, open-source text editor for Windows. Explore syntax highlighting for 80+ languages, automatic session recovery, and light and dark themes.">
+  <title>Caret — A text editor for Windows</title>
+  <link rel="icon" href="images/logo.ico">
+  <script>
+    try {
+      if (localStorage.getItem("caret-theme") === "light") document.documentElement.dataset.theme = "light";
+    } catch { /* Theme selection still works when storage is disabled. */ }
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <noscript><style>
+    .gallery-toolbar, .top-actions, .key-guide .views, #browse { display: none; }
+    #navigation { display: flex; position: static; flex-wrap: wrap; }
+    .topbar { height: auto; padding-block: 1rem; flex-wrap: wrap; }
+  </style></noscript>
+  <script src="site.js" defer></script>
 </head>
 <body>
-
-<nav>
-  <div class="logo"><img src="images/logo.png" alt="Caret logo" class="logo-img"> Caret</div>
-  <ul>
-    <li><a href="#why">Why</a></li>
-    <li><a href="#features">Features</a></li>
-    <li><a href="#security">Security</a></li>
-    <li><a href="#languages">Languages</a></li>
-    <li><a href="#install">Download</a></li>
-    <li><a href="https://github.com/re4/Caret">GitHub</a></li>
-  </ul>
-  <button class="nav-toggle" onclick="document.getElementById('mobileNav').classList.toggle('open')" aria-label="Menu">
-    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-  </button>
-</nav>
-<div class="mobile-nav" id="mobileNav">
-  <a href="#why" onclick="document.getElementById('mobileNav').classList.remove('open')">Why</a>
-  <a href="#features" onclick="document.getElementById('mobileNav').classList.remove('open')">Features</a>
-  <a href="#security" onclick="document.getElementById('mobileNav').classList.remove('open')">Security</a>
-  <a href="#languages" onclick="document.getElementById('mobileNav').classList.remove('open')">Languages</a>
-  <a href="#install" onclick="document.getElementById('mobileNav').classList.remove('open')">Download</a>
-  <a href="https://github.com/re4/Caret">GitHub</a>
-</div>
-
-<!-- HERO -->
-<section class="hero">
-  <img src="images/logo.png" alt="Caret logo" class="hero-logo">
-  <h1>A text editor that opens fast and gets out of your&nbsp;way.</h1>
-  <p class="subtitle">
-    Native Windows app. Dark by default. Remembers everything
-    you had open. No telemetry, no login, no&nbsp;nonsense.
-  </p>
-  <div class="cta-row">
-    <a href="https://github.com/re4/Caret/releases" class="btn btn-primary">
-      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Download for Windows
-    </a>
-    <a href="https://github.com/re4/Caret" class="btn btn-ghost">
-      View source
-    </a>
-  </div>
-  <p class="version">v1.2.0 &middot; ~2 MB &middot; Windows 10/11 &middot; GPL-3.0</p>
-
-  <div style="height: 4rem;"></div>
-
-  <!-- EDITOR MOCKUP -->
-  <div class="mockup">
-    <div class="mockup-titlebar">
-      <div class="mockup-dots"><span></span><span></span><span></span></div>
-      <div class="mockup-tabs">
-        <div class="mockup-tab active">Program.cs</div>
-        <div class="mockup-tab">config.json</div>
-        <div class="mockup-tab">notes.md</div>
-      </div>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="windows" viewBox="0 0 24 24">
+      <path stroke="none" fill="currentColor" d="M1 1h10.2v10.2H1zm11.8 0H23v10.2H12.8zM1 12.8h10.2V23H1zm11.8 0H23V23H12.8z"/>
+    </symbol>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.07 1.83 2.81 1.3 3.49.99.11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.33 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.56 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.48 5.92.43.37.81 1.1.81 2.22v3.31c0 .32.22.7.82.58A12 12 0 0 0 12 .3Z"/>
+    </symbol>
+    <symbol id="sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.25"/><path d="M12 1v2.5M12 20.5V23M1 12h2.5m17 0H23M4.2 4.2 6 6m12 12 1.8 1.8M4.2 19.8 6 18M18 6l1.8-1.8"/>
+    </symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13A9.2 9.2 0 0 1 11 3a9.1 9.1 0 1 0 9.9 10Z"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3H7a2 2 0 0 0-2 2v4q0 3-3 3 3 0 3 3v4a2 2 0 0 0 2 2h2m6-18h2a2 2 0 0 1 2 2v4q0 3 3 3-3 0-3 3v4a2 2 0 0 1-2 2h-2"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+  </svg>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar wide" id="top">
+    <div class="brand">
+      <a class="wordmark" href="#top"><img src="images/logo.ico" width="42" height="42" alt="">Caret</a>
+      <a class="version" href="#why" aria-label="What's new in Caret v1.3.0">v1.3.0</a>
     </div>
-    <div class="mockup-body">
-      <div class="mockup-line"><span class="ln">1</span><code><span class="kw">using</span> System;</code></div>
-      <div class="mockup-line"><span class="ln">2</span><code></code></div>
-      <div class="mockup-line"><span class="ln">3</span><code><span class="kw">namespace</span> <span class="tp">Caret</span>;</code></div>
-      <div class="mockup-line"><span class="ln">4</span><code></code></div>
-      <div class="mockup-line"><span class="ln">5</span><code><span class="kw">class</span> <span class="tp">Program</span></code></div>
-      <div class="mockup-line"><span class="ln">6</span><code>{</code></div>
-      <div class="mockup-line"><span class="ln">7</span><code>    <span class="kw">static void</span> <span class="fn">Main</span>(<span class="kw">string</span>[] args)</code></div>
-      <div class="mockup-line"><span class="ln">8</span><code>    {</code></div>
-      <div class="mockup-line"><span class="ln">9</span><code>        <span class="cm">// just opens. no splash screen. no tip of the day.</span></code></div>
-      <div class="mockup-line"><span class="ln">10</span><code>        <span class="tp">Console</span>.<span class="fn">WriteLine</span>(<span class="str">"hello, world"</span>);</code></div>
-      <div class="mockup-line"><span class="ln">11</span><code>    }</code></div>
-      <div class="mockup-line"><span class="ln">12</span><code>}</code></div>
+    <nav id="navigation" aria-label="Main navigation">
+      <a href="#screenshots">Screenshots</a>
+      <a href="#features">Features</a>
+      <a href="#shortcuts">Shortcuts</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="top-actions">
+      <div class="switch" role="group" aria-label="Theme">
+        <button type="button" data-mode="light" aria-pressed="false" aria-label="Light theme" title="Light theme">
+          <svg aria-hidden="true"><use href="#sun"/></svg>
+        </button>
+        <button type="button" data-mode="dark" aria-pressed="true" aria-label="Dark theme" title="Dark theme">
+          <svg aria-hidden="true"><use href="#moon"/></svg>
+        </button>
+      </div>
+      <button type="button" class="icon-button" id="menu" aria-label="Menu" aria-controls="navigation" aria-expanded="false">
+        <svg aria-hidden="true"><use href="#bars"/></svg>
+      </button>
     </div>
-    <div class="mockup-status">
-      <span>Ln 10, Col 42 &nbsp;|&nbsp; 4 selected</span>
-      <span>C# &nbsp;&middot;&nbsp; UTF-8 &nbsp;&middot;&nbsp; CRLF &nbsp;&middot;&nbsp; 100%</span>
-    </div>
-  </div>
-</section>
+  </header>
 
-<!-- WHY -->
-<section class="why" id="why">
-  <div class="why-content">
-    <div class="section-label">Background</div>
-    <h2 class="section-title">Why build another text editor?</h2>
-    <p>
-      In 2025 the Notepad++ update infrastructure was compromised. That was the
-      push to finally write something from scratch — something small, something
-      we could read top to bottom and actually trust.
-    </p>
-    <p>
-      Caret is built with C# and WPF. It's a single executable. No plugins,
-      no extension marketplace, no auto-updater phoning home. You download it,
-      you run it, you edit text. That's the whole deal.
-    </p>
-    <p>
-      It won't replace your IDE. It's not trying to. It's the thing you open
-      when you need to look at a log file, tweak a config, jot something down,
-      or write a quick script. It should open before you finish clicking.
-    </p>
-  </div>
-</section>
-
-<!-- FEATURES -->
-<section id="features">
-  <div class="container">
-    <div class="section-label">Features</div>
-    <h2 class="section-title">Does what you need. Doesn't do what you don't.</h2>
-    <p class="section-desc">
-      No feature list padded with things every editor has had since 2003.
-      Here's what actually matters.
-    </p>
-
-    <div class="features-grid">
-      <div class="feature-card">
-        <div class="feature-icon">💾</div>
-        <h3>Session memory</h3>
-        <p>Close the app. Open it tomorrow. All your tabs are still there — unsaved content, cursor positions, scroll offsets, zoom levels. No "save changes?" dialogs.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🎨</div>
-        <h3>Syntax highlighting</h3>
-        <p>25+ languages out of the box. Auto-detects the language from file content when there's no extension. No config needed.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">📑</div>
-        <h3>Tabs that work</h3>
-        <p>Drag and drop files to open them. Right-click tabs for context menus. Close others, close to the right, copy the file path. The obvious stuff, done right.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🔍</div>
-        <h3>Find &amp; Replace</h3>
-        <p>Regex, match case, whole word, wrap around. A proper find bar that doesn't fight you. Ctrl+H and go.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">📐</div>
-        <h3>Code folding</h3>
-        <p>Collapse blocks in brace-based languages, XML, and HTML. Fold what you don't need. Unfold when you do.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">⌨️</div>
-        <h3>Line operations</h3>
-        <p>Duplicate lines, move them up/down, toggle comments, trim whitespace, convert case. The keyboard shortcuts you already know.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🔤</div>
-        <h3>Encoding support</h3>
-        <p>Auto-detects UTF-8, UTF-8 BOM, UTF-16 LE/BE, and ANSI. Switch encoding on the fly. Handles line endings too — CRLF, LF, CR.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🔒</div>
-        <h3>No telemetry</h3>
-        <p>Zero network calls. No analytics, no crash reports sent anywhere, no update checks. The editor works offline because it doesn't know what online is.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🛡️</div>
-        <h3>Encrypted backups</h3>
-        <p>Back up any document to a local MongoDB instance with AES-256-GCM encryption. Your files are encrypted with a password-derived key (PBKDF2, 600k iterations) before they ever touch the database. Browse, restore, and manage backups from the built-in Backup Manager.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">📌</div>
-        <h3>Right-click integration</h3>
-        <p>The installer adds "Edit with Caret" to your right-click menu. Open any file from Explorer without hunting through Open With dialogs.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- SECURITY / BACKUPS -->
-<section class="why" id="security">
-  <div class="why-content">
-    <div class="section-label">Security</div>
-    <h2 class="section-title">Encrypted backups, explained.</h2>
-    <p>
-      Caret lets you back up any open document to a local MongoDB instance.
-      Before anything is written to the database, your file content is encrypted
-      on your machine using <strong>AES-256-GCM</strong> — the same authenticated
-      encryption standard used by governments and financial institutions.
-    </p>
-    <p>
-      Your password never touches the database. It's fed through
-      <strong>PBKDF2-SHA512</strong> with <strong>600,000 iterations</strong> and
-      a random salt to derive the encryption key. Each backup gets its own salt
-      and nonce, so even identical files produce completely different ciphertext.
-    </p>
-    <p>
-      Everything happens locally. No cloud, no third-party service, no network
-      calls. You own the database, you own the password, you own the data. If you
-      lose the password, the backups are unrecoverable by design.
-    </p>
-    <p>
-      Open the Backup Manager with <strong>Ctrl+B</strong> to create, browse,
-      restore, or delete backups. It's built into the editor — no external tools
-      required.
-    </p>
-
-    <div class="mongo-setup">
-      <h3>Setting up MongoDB (optional)</h3>
-      <p class="setup-note">
-        MongoDB is only needed if you want encrypted backups. Caret works perfectly fine without it.
-      </p>
-      <div class="mongo-options">
-        <div class="mongo-card">
-          <h4>Installer</h4>
-          <p>Download the MSI, pick "Complete", leave "Run as Service" checked. Done.</p>
-          <a href="https://www.mongodb.com/try/download/community" class="btn btn-primary">
-            Download MongoDB
-          </a>
-        </div>
-        <div class="mongo-card">
-          <h4>winget</h4>
-          <p>One command from any terminal.</p>
-          <code>winget install MongoDB.Server</code>
-        </div>
-        <div class="mongo-card">
-          <h4>Docker</h4>
-          <p>Run it in a container if you prefer isolation.</p>
-          <code>docker run -d -p 27017:27017 mongo</code>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- LANGUAGES -->
-<section class="lang-section" id="languages">
-  <div class="container">
-    <div class="section-label">Languages</div>
-    <h2 class="section-title">Syntax highlighting for the languages you actually use.</h2>
-    <p class="section-desc">
-      Detected automatically from file extension or content.
-    </p>
-    <div class="lang-grid">
-      <span class="lang-tag">C#</span>
-      <span class="lang-tag">C</span>
-      <span class="lang-tag">C++</span>
-      <span class="lang-tag">Python</span>
-      <span class="lang-tag">JavaScript</span>
-      <span class="lang-tag">TypeScript</span>
-      <span class="lang-tag">Java</span>
-      <span class="lang-tag">HTML</span>
-      <span class="lang-tag">CSS</span>
-      <span class="lang-tag">XML</span>
-      <span class="lang-tag">JSON</span>
-      <span class="lang-tag">SQL</span>
-      <span class="lang-tag">PHP</span>
-      <span class="lang-tag">PowerShell</span>
-      <span class="lang-tag">Markdown</span>
-      <span class="lang-tag">Rust</span>
-      <span class="lang-tag">Go</span>
-      <span class="lang-tag">Kotlin</span>
-      <span class="lang-tag">Swift</span>
-      <span class="lang-tag">Shell / Bash</span>
-      <span class="lang-tag">YAML</span>
-      <span class="lang-tag">TOML</span>
-      <span class="lang-tag">Dockerfile</span>
-      <span class="lang-tag">Diff / Patch</span>
-      <span class="lang-tag">+ more</span>
-    </div>
-  </div>
-</section>
-
-<!-- SHORTCUTS -->
-<section class="kb-section">
-  <div class="container">
-    <div class="section-label">Keyboard</div>
-    <h2 class="section-title">Shortcuts you already know.</h2>
-    <p class="section-desc">
-      Standard keybindings. No custom chord system to memorize.
-    </p>
-    <div class="kb-grid">
-      <div class="kb-row"><span>Find</span><span class="kb-key">Ctrl+F</span></div>
-      <div class="kb-row"><span>Replace</span><span class="kb-key">Ctrl+H</span></div>
-      <div class="kb-row"><span>Go to line</span><span class="kb-key">Ctrl+G</span></div>
-      <div class="kb-row"><span>Duplicate line</span><span class="kb-key">Ctrl+D</span></div>
-      <div class="kb-row"><span>Move line up</span><span class="kb-key">Alt+Up</span></div>
-      <div class="kb-row"><span>Move line down</span><span class="kb-key">Alt+Down</span></div>
-      <div class="kb-row"><span>Toggle comment</span><span class="kb-key">Ctrl+/</span></div>
-      <div class="kb-row"><span>Zoom in</span><span class="kb-key">Ctrl+Scroll</span></div>
-      <div class="kb-row"><span>New tab</span><span class="kb-key">Ctrl+N</span></div>
-      <div class="kb-row"><span>Close tab</span><span class="kb-key">Ctrl+W</span></div>
-      <div class="kb-row"><span>Backup Manager</span><span class="kb-key">Ctrl+B</span></div>
-    </div>
-  </div>
-</section>
-
-<!-- INSTALL -->
-<section class="install" id="install">
-  <div class="container">
-    <div class="section-label">Get it</div>
-    <h2 class="section-title">Download Caret</h2>
-    <p class="section-desc">
-      Windows 10/11 &middot; x64 &middot; Free and open source.
-    </p>
-    <div class="install-options">
-      <div class="install-card">
-        <h3>Installer</h3>
-        <p>Desktop shortcut + right-click integration</p>
-        <a href="https://github.com/re4/Caret/releases" class="btn btn-primary" style="width:100%; justify-content:center;">
-          Download .exe
+  <main id="content">
+    <div class="scenery" aria-hidden="true"></div>
+    <section class="hero" aria-labelledby="headline">
+      <h1 id="headline">Code without<br> the clutter<span class="cursor" aria-hidden="true"></span></h1>
+      <p>A fast, open-source text editor for Windows that remembers your drafts and highlights 80+ languages.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/re4/Caret/releases/latest">
+          <svg aria-hidden="true"><use href="#windows"/></svg>
+          Download for Windows
+        </a>
+        <a class="button secondary" href="https://github.com/re4/Caret">
+          <svg aria-hidden="true"><use href="#github"/></svg>
+          View on GitHub
         </a>
       </div>
-      <div class="install-card">
-        <h3>Build from source</h3>
-        <p>Requires .NET 10 SDK</p>
-        <code>dotnet build</code>
+      <div class="specs">Windows 10 &amp; 11 <span>·</span> x64 <span>·</span> Built with Rust</div>
+    </section>
+
+    <figure class="showcase" id="screenshots" aria-label="Caret screenshots">
+      <a class="frame" href="images/editor-dark.png" id="preview" aria-label="Enlarge editor screenshot">
+        <img id="screenshot" width="2160" height="1264" src="images/editor-dark.png" fetchpriority="high"
+             alt="Caret in dark mode showing TypeScript with the file sidebar, highlighted code and minimap.">
+        <span class="enlarge"><svg aria-hidden="true"><use href="#expand"/></svg></span>
+      </a>
+      <figcaption class="gallery-toolbar">
+        <div class="views" role="group" aria-label="Choose a screenshot">
+          <button type="button" aria-pressed="true" data-view="editor">
+            <svg aria-hidden="true"><use href="#code"/></svg>Editor
+          </button>
+          <button type="button" aria-pressed="false" data-view="search">
+            <svg aria-hidden="true"><use href="#find"/></svg>Find &amp; replace
+          </button>
+          <button type="button" aria-pressed="false" data-view="languages">
+            <svg aria-hidden="true"><use href="#braces"/></svg>Languages
+          </button>
+        </div>
+        <button class="flip" type="button">
+          <svg aria-hidden="true"><use href="#sun"/></svg><span>Try light mode</span>
+        </button>
+      </figcaption>
+      <noscript>
+        <a href="images/editor-light.png">Light theme</a> ·
+        <a href="images/search-dark.png">Find and replace</a> ·
+        <a href="images/languages-dark.png">Language picker</a>
+      </noscript>
+    </figure>
+
+    <section class="section container" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Made for everyday edits<span>.</span></h2>
+      <div class="features">
+        <article>
+          <svg class="pixel" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="#7372ce" d="M1 2h7v2h8v11H1z"/>
+            <path fill="#a9a0fd" d="M1 3h6v2h8v2H1zM4 6h15v12H4z"/>
+            <path fill="#d7cdff" d="M5 7h13v2H5zm2 5h8v1H7zm0 2h5v1H7z"/>
+          </svg>
+          <h3>Pick up where you left off</h3>
+          <p>Close Caret in the middle of a thought. Reopen it with your tabs, drafts, cursor position, and zoom intact.</p>
+        </article>
+        <article id="languages">
+          <svg class="pixel" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="#72dcb6" d="M5 5h2v2H5v2H3v2h2v2h2v2H5v-2H3v-2H1V9h2V7h2zm8 0h2v2h2v2h2v2h-2v2h-2v2h-2v-2h2v-2h2V9h-2V7h-2z"/>
+            <path fill="#cef897" d="M11 3h2v4h-1v3h-1v3h-1v4H8v-4h1v-3h1V7h1z"/>
+          </svg>
+          <h3>80+ languages and formats</h3>
+          <p>Open a Rust file or paste a snippet into a new tab. Caret can recognize the language from the code itself.</p>
+          <button class="text-link" type="button" id="browse" aria-haspopup="dialog">
+            Browse languages <svg aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+        </article>
+        <article>
+          <svg class="pixel" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="#79bbed" d="M5 1h6v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H5v-1H3v-2H2v-2H1V5h1V3h2V2h1z"/>
+            <path fill="#4674bd" d="M5 3h6v1h1v1h1v6h-2v2H6v-1H4v-2H3V6h1V4h1z"/>
+            <path fill="#caf2ff" d="M6 4h4v1H7v1H6v3H4V6h1V5h1z"/>
+            <path fill="#edaf80" d="M14 12h2v2h2v2h2v2h-1v1h-3v-2h-2v-2h-2v-2h2z"/>
+          </svg>
+          <h3>Find and replace</h3>
+          <p>Match whole words, check capitalization, or replace a pattern across a file with a regular expression.</p>
+        </article>
+        <article>
+          <svg class="pixel" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="#72bedc" d="M1 2h18v16H1z"/>
+            <path fill="#3a578d" d="M2 5h16v12H2z"/>
+            <path fill="#cef5ff" d="M2 3h1v1H2zm2 0h1v1H4zm3 5h9v1H7zm0 3h6v1H7zm0 3h8v1H7z"/>
+            <path fill="#b9e889" d="M3 6h2v10H3z"/>
+          </svg>
+          <h3>Focus on the right lines</h3>
+          <p>Fold a function, hide the sidebar, or turn on the minimap to find your way through a long file.</p>
+        </article>
+        <article>
+          <svg class="pixel" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="#d585ad" d="M3 1h10v2h2v2h2v14H3z"/>
+            <path fill="#ffd7ea" d="M4 2h8v5h4v11H4z"/>
+            <path fill="#9b4e84" d="M6 9h8v1H6zm0 3h8v1H6zm0 3h5v1H6z"/>
+          </svg>
+          <h3>Encoding and line endings</h3>
+          <p>Switch between UTF-8, UTF-16, and Windows-1252. Change line endings from the status bar before you save.</p>
+        </article>
+        <article>
+          <svg class="pixel" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="#acc3e8" d="M7 1h6v1h2v2h1v6h-3V5h-1V4H8v1H7v5H4V4h1V2h2z"/>
+            <path fill="#dd8e56" d="M3 8h14v11H3z"/>
+            <path fill="#ffcf76" d="M3 8h13v9H3z"/>
+            <path fill="#874b64" d="M8 10h4v3h-1v2H9v-2H8z"/>
+          </svg>
+          <h3>Encrypted backups</h3>
+          <p>Keep password-protected copies of individual documents in MongoDB. Browse and restore them inside Caret.</p>
+          <a class="text-link" href="#security">How backups work <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        </article>
       </div>
+    </section>
+
+    <section class="section container shortcuts" id="shortcuts" aria-labelledby="keyboard-title">
+      <div>
+        <h2 id="keyboard-title">Keyboard shortcuts<span>.</span></h2>
+        <p>Press <kbd>F1</kbd> in Caret to see all editor commands.</p>
+        <img src="images/keyboard.webp" width="1448" height="1086" loading="lazy" alt="">
+      </div>
+      <div class="key-guide">
+        <div class="views" role="group" aria-label="Choose shortcut category">
+          <button type="button" aria-pressed="true" aria-controls="editing">Editing</button>
+          <button type="button" aria-pressed="false" aria-controls="navigation-keys">Navigation</button>
+          <button type="button" aria-pressed="false" aria-controls="file-keys">Files</button>
+        </div>
+        <dl id="editing" aria-label="Editing">
+          <div><dt>Find</dt><dd><kbd>Ctrl</kbd> <kbd>F</kbd></dd></div>
+          <div><dt>Find and replace</dt><dd><kbd>Ctrl</kbd> <kbd>H</kbd></dd></div>
+          <div><dt>Duplicate line</dt><dd><kbd>Ctrl</kbd> <kbd>D</kbd></dd></div>
+          <div><dt>Move line up or down</dt><dd><kbd>Alt</kbd> <kbd>↑/↓</kbd></dd></div>
+          <div><dt>Toggle comment</dt><dd><kbd>Ctrl</kbd> <kbd>/</kbd></dd></div>
+          <div><dt>Toggle word wrap</dt><dd><kbd>Alt</kbd> <kbd>Z</kbd></dd></div>
+        </dl>
+        <dl id="navigation-keys" aria-label="Navigation">
+          <div><dt>Go to line</dt><dd><kbd>Ctrl</kbd> <kbd>G</kbd></dd></div>
+          <div><dt>Choose language</dt><dd><kbd>Ctrl</kbd> <kbd>K</kbd></dd></div>
+          <div><dt>Next tab</dt><dd><kbd>Ctrl</kbd> <kbd>Tab</kbd></dd></div>
+          <div><dt>Previous tab</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Tab</kbd></dd></div>
+          <div><dt>Toggle file sidebar</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></dd></div>
+          <div><dt>Reset zoom</dt><dd><kbd>Ctrl</kbd> <kbd>0</kbd></dd></div>
+        </dl>
+        <dl id="file-keys" aria-label="Files">
+          <div><dt>New tab</dt><dd><kbd>Ctrl</kbd> <kbd>N</kbd></dd></div>
+          <div><dt>Open file</dt><dd><kbd>Ctrl</kbd> <kbd>O</kbd></dd></div>
+          <div><dt>Save file</dt><dd><kbd>Ctrl</kbd> <kbd>S</kbd></dd></div>
+          <div><dt>Save as</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></dd></div>
+          <div><dt>Close tab</dt><dd><kbd>Ctrl</kbd> <kbd>W</kbd></dd></div>
+          <div><dt>Backup Manager</dt><dd><kbd>Ctrl</kbd> <kbd>B</kbd></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section container faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Common questions<span>.</span></h2>
+      <div class="questions">
+        <details id="why">
+          <summary>What’s new in Caret 1.3.0?</summary>
+          <p>The Windows app and installer have been rewritten in Rust. The editor now uses Monaco, with updated syntax colors, support for TSX and JSX, and a choice of light, dark, or system themes.</p>
+          <p>Caret imports tabs and recent files from the previous Windows version on first launch. Your original session files stay in place.</p>
+        </details>
+        <details>
+          <summary>What do I need to install Caret?</summary>
+          <p>You’ll need 64-bit Windows 10 or 11 and the Microsoft Edge WebView2 Runtime. Choose the setup executable from <a href="https://github.com/re4/Caret/releases">GitHub Releases</a>. The installer asks for administrator approval and can add a desktop shortcut and File Explorer commands.</p>
+        </details>
+        <details>
+          <summary>Can I use Caret offline?</summary>
+          <p>Yes. Editing, syntax highlighting, and session recovery work locally without an account. Checking for updates contacts GitHub. Optional backups connect to the MongoDB server you specify.</p>
+        </details>
+        <details>
+          <summary>Where are unsaved tabs stored?</summary>
+          <p>When you close the window, Caret saves your session in <code>%APPDATA%\Caret</code>. Unsaved drafts are stored there as plain text. Closing a modified tab individually lets you save, discard, or cancel.</p>
+        </details>
+        <details id="security">
+          <summary>How do encrypted backups work?</summary>
+          <p>Install <a href="https://www.mongodb.com/try/download/community">MongoDB Community</a> locally or use your own MongoDB server. In Caret, press <kbd>Ctrl</kbd> + <kbd>B</kbd> to create, browse, restore, or delete backups.</p>
+          <p>Caret derives a key from your password using PBKDF2-SHA512 with 600,000 iterations and encrypts the document with AES-256-GCM before sending it to MongoDB. Keep your password safe. Lost passwords cannot be recovered.</p>
+        </details>
+        <details>
+          <summary>Is Caret free and open source?</summary>
+          <p>Yes. Caret is released under the GPL-3.0 license. You can <a href="https://github.com/re4/Caret#why-does-this-exist">read the project’s story</a>, <a href="https://github.com/re4/Caret">explore the source</a>, or <a href="https://github.com/re4/Caret/issues">report an issue</a> on GitHub.</p>
+          <p>To build the Rust version on Windows, install the Rust MSVC toolchain, Visual Studio C++ Build Tools with a Windows SDK, Node.js 22 or newer, and WebView2. Run these commands from the repository root.</p>
+          <pre><code>npm ci --prefix Caret --ignore-scripts
+cargo build --locked --release</code></pre>
+          <p>For a packaged installer, run <code>.\Caret\build-installer.ps1</code>.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="download" id="install" aria-labelledby="download-title">
+      <h2 id="download-title">Get Caret<span>.</span></h2>
+      <p>Free and open source for Windows 10 and 11.</p>
+      <a class="button primary" href="https://github.com/re4/Caret/releases/latest">
+        <svg aria-hidden="true"><use href="#windows"/></svg>
+        Download for Windows
+      </a>
+    </section>
+  </main>
+
+  <footer class="wide">
+    <a class="wordmark" href="#top"><img src="images/logo.ico" width="32" height="32" alt="">Caret</a>
+    <span>© 2026 Caret · GPL-3.0</span>
+    <nav aria-label="Project">
+      <a href="https://github.com/re4/Caret">GitHub</a>
+      <a href="https://github.com/re4/Caret/releases">Releases</a>
+      <a href="https://github.com/re4/Caret/issues">Issues</a>
+    </nav>
+  </footer>
+
+  <dialog id="viewer" aria-label="Expanded screenshot">
+    <div class="viewer-actions">
+      <button type="button" class="icon-button" id="prev" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <span id="view-title" aria-live="polite"></span>
+      <button type="button" class="icon-button" id="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="flip" type="button">
+        <svg aria-hidden="true"><use href="#sun"/></svg><span>Try light mode</span>
+      </button>
+      <button class="icon-button" type="button" id="zoom-button" aria-label="Zoom in">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#find"/><path d="M7.5 10.5h6"/><path id="plus" d="M10.5 7.5v6"/></svg>
+      </button>
+      <form method="dialog">
+        <button class="icon-button" aria-label="Close screenshot" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </form>
     </div>
-  </div>
-</section>
+    <div id="zoom-area"><img id="expanded" alt="" width="2160" height="1264"></div>
+  </dialog>
 
-<!-- FOOTER -->
-<footer>
-  <div class="links">
-    <a href="https://github.com/re4/Caret">GitHub</a>
-    <a href="https://github.com/re4/Caret/releases">Releases</a>
-    <a href="https://github.com/re4/Caret/issues">Issues</a>
-  </div>
-  <p>&copy; 2026 Caret &middot; GPL-3.0 &middot; Made because Notepad++ scared us.</p>
-</footer>
-
+  <dialog id="language-list" aria-labelledby="language-title">
+    <form method="dialog">
+      <h2 id="language-title">Languages and formats</h2>
+      <button class="icon-button" aria-label="Close languages"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </form>
+    <input type="search" id="query" aria-label="Search languages" placeholder="Search languages" autofocus>
+    <p id="results" role="status"></p>
+    <ul aria-label="Supported languages and formats" tabindex="0"></ul>
+  </dialog>
 </body>
 </html>

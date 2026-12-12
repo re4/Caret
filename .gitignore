@@ -417,3 +417,11 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Caret desktop builds
+/target/
+/Caret/dist/
+/Caret/gen/
+/Caret/node_modules/
+/Caret/Output/
+/Caret/CaretInstaller/Payload.zip

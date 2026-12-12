@@ -1,0 +1,31 @@
+{
+  "productName": "Caret",
+  "identifier": "com.re4.caret",
+  "build": { "frontendDist": "dist" },
+  "app": {
+    "windows": [{
+      "title": "Caret",
+      "width": 1200,
+      "height": 750,
+      "minWidth": 620,
+      "minHeight": 400,
+      "decorations": false,
+      "center": true
+    }],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'",
+      "capabilities": [{
+        "identifier": "editor",
+        "windows": ["main"],
+        "permissions": [
+          "core:event:allow-listen", "core:event:allow-unlisten",
+          "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize",
+          "core:window:allow-minimize", "core:window:allow-toggle-maximize",
+          "core:window:allow-is-maximized", "core:window:allow-set-title",
+          "core:window:allow-close", "core:window:allow-set-always-on-top"
+        ]
+      }]
+    }
+  },
+  "bundle": { "icon": ["App.ico"] }
+}

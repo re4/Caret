@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caret</title>
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><img src="./App.ico" alt="">Caret</div>
+    <nav aria-label="Main menu"></nav>
+    <div class="drag" data-tauri-drag-region></div>
+    <div id="themes" role="group" aria-label="Theme"></div>
+    <div id="controls"></div>
+  </header>
+  <main>
+    <aside hidden>
+      <div class="heading">Open files<span class="spacer"></span><div id="file-actions"></div></div>
+      <div id="files"></div>
+      <div class="heading">Recent<span class="spacer"></span><div id="recent-actions"></div></div>
+      <div id="recent"></div>
+    </aside>
+    <section>
+      <div id="strip">
+        <div id="sidebar-toggle"></div>
+        <div id="tabs" role="tablist" aria-label="Documents"></div>
+        <div id="add"></div>
+        <span class="spacer" data-tauri-drag-region></span>
+        <div id="tools"></div>
+      </div>
+      <div id="workspace">
+        <div id="editor" aria-label="Text editor"></div>
+        <div id="welcome" hidden>
+          <img src="./App.ico" alt="">
+          <div id="shortcuts"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div id="status-left"></div>
+    <span class="spacer"></span>
+    <div id="status-right"></div>
+  </footer>
+  <div id="drop" hidden>Drop files to open</div>
+  <div id="toast" role="status" hidden></div>
+  <div id="popup" role="menu" hidden></div>
+  <dialog id="prompt"></dialog>
+  <dialog id="backups"></dialog>
+  <pre id="print"></pre>
+</body>
+</html>

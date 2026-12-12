@@ -3,7 +3,7 @@
 
 <img width="266" height="266" alt="Official Icon" src="https://github.com/user-attachments/assets/7e1da1af-cfde-40dc-966b-a1e5a00518d1" />
 
-A fast, dark-mode text editor for Windows built from scratch in C# / WPF.
+A tabbed text and code editor for Windows 10 and 11. Caret uses Rust and Tauri for the desktop app, file operations, session recovery, language detection and encrypted backups. A TypeScript interface embeds Monaco Editor and its language workers in the executable.
 
 ## Why does this exist?
 
@@ -14,9 +14,9 @@ After reading that, I didn't feel great about running Notepad++ anymore. So I bu
 ## Features
 
 **Editor**
-- Syntax highlighting for 25+ languages (C#, C/C++, Python, JavaScript/TypeScript, Java, Rust, Go, Kotlin, Swift, HTML, XML, CSS, PHP, SQL, JSON, YAML, TOML, Dockerfile, Shell/Bash, Markdown, PowerShell, and more)
+- Syntax highlighting for 80+ languages and formats, including Rust, JavaScript, TypeScript, Python, C#, Go, Kotlin, Swift, JSON, YAML, TOML, Markdown, Dockerfile and PowerShell
 - Auto-detects the language from file content when there's no file extension to go on
-- Code folding for brace-based and XML/HTML languages
+- Code folding, bracket pair colors, multiple cursors and an optional minimap
 - Find & Replace with regex support, match case, whole word, wrap around
 - Go to line
 - Line operations — duplicate, move up/down, toggle comment
@@ -25,13 +25,14 @@ After reading that, I didn't feel great about running Notepad++ anymore. So I bu
 - Word wrap, whitespace/EOL visualization, indent guides, line numbers
 
 **Session persistence**
-- Remembers everything on exit — open tabs, unsaved content, cursor positions, scroll offsets, zoom levels, window size/position, and all editor settings
-- No "do you want to save?" on close. Just reopen and pick up where you left off.
+- Restores tabs, drafts, cursor positions, scroll offsets, per-tab zoom, window placement and editor settings when you reopen Caret
+- Imports WPF sessions and recent files on first launch. The original files stay in place. The Rust app stores its session and last good copy under `%APPDATA%\Caret\session-v2.json` and `session-v2.backup.json`.
+- Closing a modified tab offers Save, Discard and Cancel. Closing the window keeps drafts in the local session as plain text. If the session cannot be written, Caret keeps the window open.
 
 **File handling**
-- Auto-detect encoding (UTF-8, UTF-8 BOM, UTF-16 LE/BE, ANSI)
-- Switch encoding on the fly
-- Line ending detection (CRLF, LF, CR)
+- Detect UTF-8, UTF-8 BOM, UTF-16 LE/BE with BOM and Windows-1252 (ANSI)
+- Click the encoding or line ending in the status bar to change how the file will be saved. Saving normalizes line endings to the selected CRLF, LF or CR format.
+- Large files over 10 MB start in plain text mode
 - Recent files list
 - Print support
 
@@ -40,7 +41,7 @@ After reading that, I didn't feel great about running Notepad++ anymore. So I bu
 - Encryption key derived from your password using PBKDF2-SHA512 with 600,000 iterations and a random salt
 - Each backup gets its own salt and nonce — identical files produce different ciphertext
 - Browse, restore, and delete backups from the built-in Backup Manager (`Ctrl+B`)
-- Fully local — no cloud, no third-party service, no network calls
+- Uses the same MongoDB collection and encryption format as the WPF version. The password stays out of the session file.
 
 **Editing tools**
 - Upper/lowercase conversion
@@ -49,8 +50,8 @@ After reading that, I didn't feel great about running Notepad++ anymore. So I bu
 - Select all, cut, copy, paste, undo, redo
 
 **UI**
-- Dark theme across the entire app — menus, tabs, dialogs, scrollbars, status bar, everything
-- Dark title bar on Windows 10/11
+- Choose Light, Dark or System from the title bar. The editor, syntax palette, menus and in-app dialogs change together. Dark is the default.
+- Toggle a sidebar with open and recent files
 - Status bar showing position, selection info, language, encoding, line endings, zoom, and file stats
 - Right-click tab context menu (close, close others, close to left/right, copy path, open folder)
 - Always on top option
@@ -67,38 +68,66 @@ After reading that, I didn't feel great about running Notepad++ anymore. So I bu
 - `Ctrl+Mousewheel` — zoom
 - `Ctrl+0` — reset zoom
 - `Ctrl+B` — backup manager
+- `Ctrl+K` — search for a language or enable auto detection
+- `Ctrl+Shift+E` — toggle file sidebar
+- `Alt+Z` — toggle word wrap
+- `F1` — editor commands
 - `F3 / Shift+F3` — find next / previous
 
 **Installer**
-- Custom installer built from scratch in C# / WPF — no third-party installer frameworks (no Inno Setup, no WiX, no NSIS)
+- Native Rust installer and uninstaller with a Windows dialog that follows the system theme
 - Desktop shortcut
 - Start menu entry
-- Right-click context menu: "Edit with Caret" on any file or folder
+- Explorer integration for opening files and selecting files from a folder
 - Add/Remove Programs registration with full uninstaller
 - Silent uninstall support (`/uninstall /quiet`)
 
 ## Build
 
-Requires .NET 10 SDK.
+Use a current stable Rust MSVC toolchain, Visual Studio C++ Build Tools with a Windows SDK, Node.js 22 or newer with npm, and the Microsoft Edge WebView2 Runtime. Run these commands at the repository root.
 
-```
-dotnet build
-dotnet run
-```
-
-To publish a self-contained exe:
-
-```
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```powershell
+npm ci --prefix Caret --ignore-scripts
+cargo run --locked
 ```
 
-To build the installer:
+Cargo type-checks and bundles the UI when you build. The release executable is `target\release\Caret.exe`. It uses WebView2 at runtime. You can pass file paths on the command line.
 
-```
-.\build-installer.ps1
+```powershell
+cargo build --locked --release
+.\target\release\Caret.exe README.md Caret\src\main.rs
 ```
 
-The installer will be in the `Output/` folder. No external tools needed — the installer is a self-contained C# WPF app that gets compiled alongside Caret. It handles file extraction, shortcuts, context menu registration, and uninstallation using only Windows COM and .NET APIs.
+### Tests
+
+```powershell
+cargo fmt --all --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
+npm test --prefix Caret
+```
+
+The UI tests use installed Edge in a temporary headless profile. Set `CARET_BROWSER=chrome` to use Chrome. For manual testing, set `CARET_PROFILE` to a separate directory before starting the app. Close any running instance first.
+
+With `mongod` on PATH or `CARET_MONGOD` set to its executable, run `cargo test --release mongo_roundtrip -- --ignored` to test against a disposable database on loopback.
+
+### Windows installer
+
+The Rust setup project uses the same toolchain as the editor. Build the versioned installer from the repository root.
+
+```powershell
+.\Caret\build-installer.ps1
+```
+
+Distribute `Caret\Output\Caret_Setup_<version>.exe`. The Rust packager embeds the editor and uninstaller, then verifies both against the release builds. The smaller `target\release\CaretSetup.exe` is the unbundled template.
+
+Setup requires administrator approval to install for all users. It creates a Start menu shortcut and offers a desktop shortcut and File Explorer actions. Running setup again updates the registered installation in place. Close the editor before updating or removing it.
+
+Remove Caret through Windows Installed Apps or run the installed `uninstall.exe /uninstall /quiet` for unattended removal. The uninstaller keeps unrelated files and user sessions. Windows cleans up the running uninstaller's temporary file at the next restart.
+
+Run `cargo test --locked -p caret-installer isolated_install_upgrade_and_uninstall -- --ignored` to exercise installation, upgrade and removal with a temporary current-user registry key and shortcuts in a temporary folder.
+
+After packaging, run `cargo test --locked -p caret-installer packaged_dialog -- --ignored` to check the embedded files and the install, update and removal screens without starting an installation.
 
 ## Encrypted backups (optional)
 
