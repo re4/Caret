@@ -169,14 +169,47 @@ mod tests {
                 format!(r#""{}\uninstall.exe" /uninstall /quiet"#, dest.display())
             );
             drop(key);
-            let menu = app
-                .registry
-                .open_subkey(r"SOFTWARE\Classes\*\shell\Caret\command")?;
+            let file_command = r"SOFTWARE\Classes\*\shell\Caret\command";
+            let menu = app.registry.open_subkey(file_command)?;
             assert_eq!(
                 menu.get_value::<String, _>("")?,
                 format!(r#""{}" "%1""#, exe.display())
             );
             drop(menu);
+
+            // The released 1.2.0 installer opened Caret without passing the folder.
+            let background = r"SOFTWARE\Classes\Directory\Background\shell\Caret";
+            let folder_command = format!(r"{background}\command");
+            let set_folder_command = |value: &str| -> Result<()> {
+                let (key, _) = app.registry.create_subkey(&folder_command)?;
+                key.set_value("", &value)?;
+                Ok(())
+            };
+            let folder_value = || -> Result<String> {
+                Ok(app.registry.open_subkey(&folder_command)?.get_value("")?)
+            };
+            let legacy = format!(r#""{}""#, exe.display());
+            set_folder_command(&legacy)?;
+            app.install(&options, &data, noop)?;
+            assert_eq!(folder_value()?, format!(r#"{legacy} "%V""#));
+
+            // Neither a different executable nor a custom command is ours.
+            for other in [
+                r#""C:\Elsewhere\Caret.exe""#.to_owned(),
+                format!("{legacy} --custom"),
+            ] {
+                set_folder_command(&other)?;
+                assert!(app.install(&options, &data, noop).is_err());
+                assert_eq!(folder_value()?, other);
+            }
+            // The file action always required "%1", even in 1.2.0.
+            set_folder_command(&legacy)?;
+            let (file, _) = app.registry.create_subkey(file_command)?;
+            file.set_value("", &legacy)?;
+            assert!(app.install(&options, &data, noop).is_err());
+            assert_eq!(file.get_value::<String, _>("")?, legacy);
+            file.set_value("", &format!(r#"{legacy} "%1""#))?;
+            drop(file);
             fs::write(dest.join("my file.txt"), b"keep")?;
             options.desktop = false;
             options.menu = false;
@@ -189,11 +222,16 @@ mod tests {
             assert_eq!(fs::read(&exe)?, before);
             assert!(app.desktop.exists() && app.start.exists());
             assert!(app.existing()?.unwrap().menu);
+            assert_eq!(folder_value()?, legacy);
             app.registry.delete_subkey(conflict)?;
             app.install(&options, &data, noop)?;
             assert_eq!(fs::read(&exe)?, data.editor);
             assert!(!app.desktop.exists());
             assert!(!app.existing()?.unwrap().menu);
+            assert_eq!(
+                app.registry.open_subkey(background).unwrap_err().kind(),
+                std::io::ErrorKind::NotFound
+            );
             assert!(app.uninstall(temp.path(), noop).is_err());
             app.uninstall(&dest, noop)?;
             assert!(app.existing()?.is_none());

@@ -7,13 +7,10 @@ use std::{
 use winreg::{RegKey, transaction::Transaction};
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Caret";
+const BACKGROUND: &str = r"SOFTWARE\Classes\Directory\Background\shell\Caret";
 const MENUS: [(&str, &str, &str); 2] = [
     (r"SOFTWARE\Classes\*\shell\Caret", "Edit with Caret", "%1"),
-    (
-        r"SOFTWARE\Classes\Directory\Background\shell\Caret",
-        "Open Caret",
-        "%V",
-    ),
+    (BACKGROUND, "Open Caret", "%V"),
 ];
 
 pub fn installed(root: &RegKey) -> Result<Option<PathBuf>> {
@@ -52,12 +49,15 @@ fn delete(root: &RegKey, path: &str, tx: &Transaction) -> Result<()> {
 
 pub fn menus(root: &RegKey, tx: &Transaction, dir: &Path, enable: bool) -> Result<()> {
     let icon = format!(r#""{}""#, dir.join("App.ico").display());
+    let executable = format!(r#""{}""#, dir.join("Caret.exe").display());
     for (key, label, arg) in MENUS {
-        let command = format!(r#""{}" "{arg}""#, dir.join("Caret.exe").display());
+        let command = format!(r#"{executable} "{arg}""#);
         let subkey = format!(r"{key}\command");
         if let Ok(existing) = root.open_subkey(&subkey) {
             let previous: String = existing.get_value("")?;
-            if !previous.eq_ignore_ascii_case(&command) {
+            // Caret 1.2.0 registered this exact path without "%V" on folder backgrounds.
+            let legacy = key == BACKGROUND && previous.eq_ignore_ascii_case(&executable);
+            if !legacy && !previous.eq_ignore_ascii_case(&command) {
                 ensure!(
                     !enable,
                     "Another application owns the Explorer command at {key}."
