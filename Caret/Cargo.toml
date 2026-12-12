@@ -1,6 +1,6 @@
 [package]
 name = "caret"
-version = "1.2.0"
+version.workspace = true
 edition = "2024"
 license = "GPL-3.0-only"
 description = "A tabbed text and code editor for Windows"

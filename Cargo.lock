@@ -471,6 +471,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "caret-installer"
+version = "1.2.0"
+dependencies = [
+ "anyhow",
+ "dunce",
+ "flate2",
+ "tauri-winres",
+ "tempfile",
+ "windows",
+ "windows-sys 0.61.2",
+ "winreg",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

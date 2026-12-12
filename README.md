@@ -75,7 +75,7 @@ After reading that, I didn't feel great about running Notepad++ anymore. So I bu
 - `F3 / Shift+F3` — find next / previous
 
 **Installer**
-- Custom installer built from scratch in C# / WPF — no third-party installer frameworks (no Inno Setup, no WiX, no NSIS)
+- Native Rust installer and uninstaller with a Windows dialog that follows the system theme
 - Desktop shortcut
 - Start menu entry
 - Explorer integration for opening files and selecting files from a folder
@@ -102,8 +102,8 @@ cargo build --locked --release
 
 ```powershell
 cargo fmt --all --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
 npm test --prefix Caret
 ```
 
@@ -113,13 +113,21 @@ With `mongod` on PATH or `CARET_MONGOD` set to its executable, run `cargo test -
 
 ### Windows installer
 
-The separate C# / WPF setup project requires the .NET 10 SDK. It packages the Rust executable and icon, creates shortcuts, registers Explorer actions and supports uninstallation.
+The Rust setup project uses the same toolchain as the editor. Build the versioned installer from the repository root.
 
 ```powershell
 .\Caret\build-installer.ps1
 ```
 
-The installer is written to `Caret\Output\`.
+Distribute `Caret\Output\Caret_Setup_<version>.exe`. The Rust packager embeds the editor and uninstaller, then verifies both against the release builds. The smaller `target\release\CaretSetup.exe` is the unbundled template.
+
+Setup requires administrator approval to install for all users. It creates a Start menu shortcut and offers a desktop shortcut and File Explorer actions. Running setup again updates the registered installation in place. Close the editor before updating or removing it.
+
+Remove Caret through Windows Installed Apps or run the installed `uninstall.exe /uninstall /quiet` for unattended removal. The uninstaller keeps unrelated files and user sessions. Windows cleans up the running uninstaller's temporary file at the next restart.
+
+Run `cargo test --locked -p caret-installer isolated_install_upgrade_and_uninstall -- --ignored` to exercise installation, upgrade and removal with a temporary current-user registry key and shortcuts in a temporary folder.
+
+After packaging, run `cargo test --locked -p caret-installer packaged_dialog -- --ignored` to check the embedded files and the install, update and removal screens without starting an installation.
 
 ## Encrypted backups (optional)
 

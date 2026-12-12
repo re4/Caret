@@ -1,0 +1,33 @@
+[package]
+name = "caret-installer"
+version.workspace = true
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Native Windows setup and uninstaller for Caret"
+
+[[bin]]
+name = "CaretSetup"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "caret-pack"
+path = "src/pack.rs"
+
+[build-dependencies]
+tauri-winres = "0.3"
+
+[dependencies]
+anyhow = "1"
+dunce = "1"
+flate2 = "1"
+tempfile = "3"
+winreg = { version = "0.56", features = ["transactions"] }
+windows = { version = "0.62", features = [
+    "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_UI_Shell",
+] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_HiDpi",
+] }
