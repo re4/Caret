@@ -7,7 +7,11 @@ use std::{
     ptr,
 };
 use windows::{
-    Win32::{Foundation::HWND, System::Com::*, UI::Shell::*},
+    Win32::{
+        Foundation::{ERROR_CANCELLED, HWND},
+        System::Com::*,
+        UI::Shell::*,
+    },
     core::{GUID, HSTRING, Interface, PWSTR, w},
 };
 
@@ -49,7 +53,7 @@ pub fn browse(owner: HWND, current: &Path) -> Result<Option<PathBuf>> {
             dialog.SetFolder(&item)?;
         }
         if let Err(err) = dialog.Show(Some(owner)) {
-            if err.code() == windows::core::HRESULT::from_win32(1223) {
+            if err.code() == ERROR_CANCELLED.to_hresult() {
                 return Ok(None); // The user cancelled the picker.
             }
             return Err(err.into());
