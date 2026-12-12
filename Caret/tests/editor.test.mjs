@@ -131,6 +131,56 @@ test("theme, highlighted tabs, per-tab zoom, search and narrow layout", async t 
   assert.equal(state.Tabs[0].Content, undefined);
 });
 
+test("editor context menus and submenus stay readable over code in both themes", async t => {
+  const page = await setup(t);
+  await page.keyboard.press("Control+o");
+  await page.getByRole("tab", { name: "projects.ts" }).click();
+
+  function luminance(color) {
+    assert.match(color, /^rgb\(/, "menu colors must be opaque: " + color);
+    const [r, g, b] = color.match(/\d+/g).map(value => {
+      const c = Number(value) / 255;
+      return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+    });
+    return .2126 * r + .7152 * g + .0722 * b;
+  }
+
+  async function checkItem(item, highlighted = false) {
+    const [background, ...labels] = await item.evaluate((row, highlighted) => [
+      getComputedStyle(highlighted ? row : row.closest(".monaco-menu").parentElement).backgroundColor,
+      getComputedStyle(row.querySelector(".action-label")).color,
+      getComputedStyle(row.querySelector(".keybinding")).color,
+    ], highlighted);
+    const bg = luminance(background);
+    for (const label of labels) {
+      const fg = luminance(label);
+      const contrast = (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+      assert.ok(contrast >= 4.5, label + " on " + background);
+    }
+    return background;
+  }
+
+  const menus = page.locator(".monaco-menu");
+  const firstItem = menu => menu.locator(".action-menu-item").first();
+  const panels = [];
+  for (const theme of ["Dark", "Light"]) {
+    await page.getByTitle(theme + " theme").click();
+    await page.locator("#editor").click({ button: "right", position: { x: 130, y: 25 } });
+    const item = firstItem(menus.first());
+    const panel = await checkItem(item);
+    panels.push(panel);
+    await item.hover();
+    assert.notEqual(await checkItem(item, true), panel);
+    await menus.first().locator(".monaco-submenu-item").first().hover();
+    assert.equal(await checkItem(firstItem(menus.nth(1))), panel);
+    await capture(page, "context-menu-" + theme.toLowerCase());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await menus.first().waitFor({ state: "hidden" });
+  }
+  assert.notEqual(panels[0], panels[1]);
+});
+
 test("draft survival, cancel Save As, language overrides and close prompts", async t => {
   const page = await setup(t);
   await page.keyboard.insertText("fn test() {}");

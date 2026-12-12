@@ -113,7 +113,8 @@ export class Workspace {
     folding: true, foldingHighlight: true, showFoldingControls: "mouseover",
     renderControlCharacters: true, unicodeHighlight: { ambiguousCharacters: false },
     minimap: { enabled: false }, scrollbar: { verticalScrollbarSize: 11, horizontalScrollbarSize: 11 },
-    fixedOverflowWidgets: true, tabSize: 4, insertSpaces: true,
+    // Keep fixed context menus in the document where Monaco installs its theme variables.
+    fixedOverflowWidgets: true, useShadowDOM: false, tabSize: 4, insertSpaces: true,
     find: { addExtraSpaceOnTop: false, loop: true },
   });
   private marks = this.editor.createDecorationsCollection();

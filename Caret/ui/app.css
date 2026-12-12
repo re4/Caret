@@ -16,6 +16,7 @@
   --hover: #ffffff0d;
   --selected: #96a7ff1c;
   --shadow: #0006;
+  --popup-shadow: 0 10px 35px var(--shadow), 0 1px 4px var(--shadow);
   --green: #86d7bb;
   --blue: #89bdff;
   --amber: #ecc772;
@@ -130,6 +131,20 @@ section { display: flex; flex-direction: column; }
 #editor { position: absolute; inset: 0; }
 #editor .end-mark { color: var(--quiet); padding-left: 4px; }
 #editor .monaco-editor .find-widget { border-radius: 0 0 8px 8px; }
+/* Standalone Monaco supplies the theme colors but omits the workbench menu dimensions. */
+#editor .monaco-menu-container {
+  --vscode-strokeThickness: 1px;
+  --vscode-cornerRadius-large: 10px;
+  --vscode-cornerRadius-medium: 5px;
+  --vscode-shadow-lg: var(--popup-shadow);
+  --vscode-list-hoverBackground: var(--vscode-list-focusBackground);
+  --vscode-list-hoverForeground: var(--vscode-menu-foreground);
+}
+#editor .monaco-menu .action-menu-item { height: clamp(23px, 5.75vh, 28px); }
+#editor .monaco-menu .action-menu-item:not(.disabled) > .keybinding {
+  color: var(--secondary);
+  opacity: 1;
+}
 #strip {
   height: 40px;
   padding: 0 9px;
@@ -250,7 +265,7 @@ footer button { padding: 3px 8px; height: 24px; border-radius: 4px; }
   background: var(--panel);
   border-radius: 10px;
   border: 1px solid var(--strong-border);
-  box-shadow: 0 10px 35px var(--shadow), 0 1px 4px var(--shadow);
+  box-shadow: var(--popup-shadow);
   z-index: 5000;
 }
 #popup {
